@@ -1,0 +1,41 @@
+```
+# Dependencies
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.env
+.env.local
+.env.*
+
+# Build artifacts
+dist/
+build/
+*.egg-info/
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
+
+# Coverage
+.coverage
+coverage/
+htmlcov/
+
+# Python specific
+.Python
+*.so
+*.dylib
+*.dll
+
+# Temp files
+*.tmp
+*~
+.DS_Store
+Thumbs.db
+```
