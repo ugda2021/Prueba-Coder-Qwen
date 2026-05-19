@@ -1,0 +1,144 @@
+version: '3.8'
+
+services:
+  # Redis message broker
+  redis:
+    image: redis:7-alpine
+    container_name: upscaler-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - upscaler-network
+    restart: unless-stopped
+
+  # FastAPI application server
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    container_name: upscaler-api
+    ports:
+      - "8000:8000"
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - API_HOST=0.0.0.0
+      - API_PORT=8000
+      - LOG_LEVEL=INFO
+      - LOG_FORMAT=json
+      - TEMP_DIR=/tmp/image_upscaler
+      # GPU settings (optional)
+      - FORCE_CPU=false
+      # OSS settings (optional, uncomment and configure)
+      # - OSS_ENABLED=true
+      # - OSS_ENDPOINT=oss-cn-hangzhou.aliyuncs.com
+      # - OSS_ACCESS_KEY_ID=${OSS_ACCESS_KEY_ID}
+      # - OSS_ACCESS_KEY_SECRET=${OSS_ACCESS_KEY_SECRET}
+      # - OSS_BUCKET_NAME=${OSS_BUCKET_NAME}
+    volumes:
+      - temp_storage:/tmp/image_upscaler
+      - temp_results:/tmp/image_upscaler_results
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - upscaler-network
+    restart: unless-stopped
+    # Uncomment for GPU support
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+
+  # Celery worker for async processing
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: worker
+    container_name: upscaler-worker
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - LOG_LEVEL=INFO
+      - LOG_FORMAT=json
+      - TEMP_DIR=/tmp/image_upscaler
+      - TASK_TIMEOUT_SECONDS=300
+      # GPU settings (optional)
+      - FORCE_CPU=false
+      # OSS settings (optional)
+      # - OSS_ENABLED=true
+      # - OSS_ENDPOINT=oss-cn-hangzhou.aliyuncs.com
+      # - OSS_ACCESS_KEY_ID=${OSS_ACCESS_KEY_ID}
+      # - OSS_ACCESS_KEY_SECRET=${OSS_ACCESS_KEY_SECRET}
+      # - OSS_BUCKET_NAME=${OSS_BUCKET_NAME}
+    volumes:
+      - temp_storage:/tmp/image_upscaler
+      - temp_results:/tmp/image_upscaler_results
+    depends_on:
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    networks:
+      - upscaler-network
+    restart: unless-stopped
+    # Scale workers based on load
+    # deploy:
+    #   replicas: 2
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+
+  # Celery Beat for scheduled tasks (cleanup)
+  beat:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: worker
+    container_name: upscaler-beat
+    command: celery -A app.worker.celery_app beat --loglevel=info
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - LOG_LEVEL=INFO
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - upscaler-network
+    restart: unless-stopped
+
+# Networks
+networks:
+  upscaler-network:
+    driver: bridge
+
+# Volumes
+volumes:
+  redis_data:
+    driver: local
+  temp_storage:
+    driver: local
+  temp_results:
+    driver: local
