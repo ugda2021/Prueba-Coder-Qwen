@@ -20,7 +20,7 @@ from typing import Optional, Dict, Any
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, File, UploadFile, Form, HTTPException, BackgroundTasks, Response
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 import structlog
 
@@ -155,6 +155,286 @@ metrics_data = {
     "total_processing_time_seconds": 0.0,
     "images_processed": 0,
 }
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+async def classic_paint_experience():
+    """Serve a nostalgic early-2000s PC drawing canvas."""
+    return """
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Classic PC Paint Pad</title>
+  <style>
+    :root {
+      --chrome: #c0c0c0;
+      --chrome-dark: #808080;
+      --chrome-light: #ffffff;
+      --desktop: #008080;
+      --title: #000080;
+      --title-active: linear-gradient(90deg, #000080, #1084d0);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 14px 14px, rgba(255,255,255,.14) 1px, transparent 2px) 0 0/32px 32px,
+        var(--desktop);
+      color: #000;
+      font-family: "MS Sans Serif", Tahoma, Verdana, sans-serif;
+      font-size: 13px;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+    }
+
+    .window {
+      width: min(980px, 100%);
+      background: var(--chrome);
+      border: 2px solid;
+      border-color: var(--chrome-light) #404040 #404040 var(--chrome-light);
+      box-shadow: 10px 10px 0 rgba(0,0,0,.24);
+    }
+
+    .titlebar {
+      height: 30px;
+      margin: 3px;
+      padding: 5px 7px;
+      color: white;
+      background: var(--title-active);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 700;
+      letter-spacing: .2px;
+    }
+
+    .window-buttons { display: flex; gap: 3px; }
+
+    .window-button,
+    button,
+    select,
+    input[type="color"] {
+      background: var(--chrome);
+      border: 2px solid;
+      border-color: var(--chrome-light) var(--chrome-dark) var(--chrome-dark) var(--chrome-light);
+      color: #000;
+      font: inherit;
+    }
+
+    .window-button {
+      width: 20px;
+      height: 18px;
+      display: grid;
+      place-items: center;
+      line-height: 1;
+    }
+
+    button {
+      min-height: 28px;
+      padding: 3px 10px;
+      cursor: pointer;
+    }
+
+    button:active,
+    button.active {
+      border-color: var(--chrome-dark) var(--chrome-light) var(--chrome-light) var(--chrome-dark);
+      padding: 4px 9px 2px 11px;
+      background: #d0d0d0;
+    }
+
+    .menubar, .toolbar, .statusbar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding: 6px 8px;
+      border-top: 1px solid var(--chrome-light);
+      border-bottom: 1px solid var(--chrome-dark);
+      flex-wrap: wrap;
+    }
+
+    .menubar span { text-decoration: underline; }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 128px 1fr;
+      gap: 8px;
+      padding: 8px;
+    }
+
+    .toolbox, .canvas-wrap, .palette {
+      border: 2px solid;
+      border-color: var(--chrome-dark) var(--chrome-light) var(--chrome-light) var(--chrome-dark);
+      background: #d7d7d7;
+      padding: 8px;
+    }
+
+    .toolbox { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: start; }
+    .toolbox button { min-width: 0; padding-inline: 4px; }
+
+    .canvas-wrap {
+      overflow: auto;
+      min-height: 530px;
+      background:
+        linear-gradient(45deg, #bbb 25%, transparent 25%),
+        linear-gradient(-45deg, #bbb 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #bbb 75%),
+        linear-gradient(-45deg, transparent 75%, #bbb 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    }
+
+    canvas {
+      display: block;
+      background: white;
+      border: 1px solid #111;
+      image-rendering: pixelated;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .palette {
+      margin: 0 8px 8px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(26px, 1fr));
+      gap: 5px;
+    }
+
+    .swatch {
+      height: 24px;
+      min-height: 24px;
+      padding: 0;
+      border-width: 2px;
+    }
+
+    .statusbar { justify-content: space-between; border-bottom: 0; }
+    .field { border: 1px inset #fff; padding: 3px 8px; min-width: 150px; background: #d7d7d7; }
+
+    @media (max-width: 720px) {
+      .workspace { grid-template-columns: 1fr; }
+      .toolbox { grid-template-columns: repeat(4, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <main class="window" aria-label="Classic PC Paint Pad">
+    <div class="titlebar">
+      <span>🎨 Untitled - Classic Paint Pad</span>
+      <div class="window-buttons" aria-hidden="true"><span class="window-button">_</span><span class="window-button">□</span><span class="window-button">×</span></div>
+    </div>
+    <nav class="menubar" aria-label="Application menu"><span>File</span><span>Edit</span><span>View</span><span>Image</span><span>Colors</span><span>Help</span></nav>
+    <section class="toolbar" aria-label="Paint controls">
+      <label>Size <select id="brushSize"><option>2</option><option selected>4</option><option>8</option><option>14</option><option>24</option></select></label>
+      <label>Custom color <input id="customColor" type="color" value="#000000" /></label>
+      <button id="clearBtn">New</button>
+      <button id="saveBtn">Save BMP-ish PNG</button>
+    </section>
+    <section class="workspace">
+      <aside class="toolbox" aria-label="Tools">
+        <button class="active" data-tool="pencil">✏️ Pencil</button>
+        <button data-tool="brush">🖌 Brush</button>
+        <button data-tool="eraser">▣ Eraser</button>
+        <button data-tool="line">╱ Line</button>
+        <button data-tool="rect">□ Box</button>
+        <button data-tool="circle">○ Oval</button>
+      </aside>
+      <div class="canvas-wrap"><canvas id="paint" width="800" height="500"></canvas></div>
+    </section>
+    <section id="palette" class="palette" aria-label="Color palette"></section>
+    <footer class="statusbar"><span class="field" id="status">Ready</span><span class="field">Early-2000s mode: on</span></footer>
+  </main>
+
+  <script>
+    const canvas = document.getElementById('paint');
+    const ctx = canvas.getContext('2d');
+    const brushSize = document.getElementById('brushSize');
+    const customColor = document.getElementById('customColor');
+    const status = document.getElementById('status');
+    const colors = ['#000000','#808080','#800000','#808000','#008000','#008080','#000080','#800080','#ffffff','#c0c0c0','#ff0000','#ffff00','#00ff00','#00ffff','#0000ff','#ff00ff','#f4a460','#ffd700','#90ee90','#87ceeb','#ffb6c1','#4b0082'];
+    let tool = 'pencil', color = '#000000', drawing = false, start = null, snapshot = null;
+
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    function point(event) {
+      const rect = canvas.getBoundingClientRect();
+      return { x: Math.round(event.clientX - rect.left), y: Math.round(event.clientY - rect.top) };
+    }
+
+    function drawShape(current) {
+      ctx.putImageData(snapshot, 0, 0);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Number(brushSize.value);
+      ctx.beginPath();
+      if (tool === 'line') {
+        ctx.moveTo(start.x, start.y); ctx.lineTo(current.x, current.y);
+      } else if (tool === 'rect') {
+        ctx.rect(start.x, start.y, current.x - start.x, current.y - start.y);
+      } else if (tool === 'circle') {
+        ctx.ellipse((start.x + current.x) / 2, (start.y + current.y) / 2, Math.abs(current.x - start.x) / 2, Math.abs(current.y - start.y) / 2, 0, 0, Math.PI * 2);
+      }
+      ctx.stroke();
+    }
+
+    canvas.addEventListener('pointerdown', event => {
+      drawing = true;
+      start = point(event);
+      snapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      ctx.beginPath();
+      ctx.moveTo(start.x, start.y);
+      canvas.setPointerCapture(event.pointerId);
+    });
+
+    canvas.addEventListener('pointermove', event => {
+      const current = point(event);
+      status.textContent = `${current.x}, ${current.y} px`;
+      if (!drawing) return;
+      if (['line', 'rect', 'circle'].includes(tool)) return drawShape(current);
+      ctx.strokeStyle = tool === 'eraser' ? '#ffffff' : color;
+      ctx.lineWidth = tool === 'brush' ? Number(brushSize.value) * 2 : Number(brushSize.value);
+      ctx.lineTo(current.x, current.y);
+      ctx.stroke();
+    });
+
+    canvas.addEventListener('pointerup', () => { drawing = false; });
+    canvas.addEventListener('pointerleave', () => { drawing = false; });
+
+    document.querySelectorAll('[data-tool]').forEach(button => button.addEventListener('click', () => {
+      document.querySelectorAll('[data-tool]').forEach(item => item.classList.remove('active'));
+      button.classList.add('active');
+      tool = button.dataset.tool;
+      status.textContent = `${button.textContent.trim()} selected`;
+    }));
+
+    const palette = document.getElementById('palette');
+    colors.forEach(value => {
+      const button = document.createElement('button');
+      button.className = 'swatch';
+      button.style.background = value;
+      button.title = value;
+      button.addEventListener('click', () => { color = value; customColor.value = value; });
+      palette.appendChild(button);
+    });
+
+    customColor.addEventListener('input', event => { color = event.target.value; });
+    document.getElementById('clearBtn').addEventListener('click', () => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); });
+    document.getElementById('saveBtn').addEventListener('click', () => {
+      const link = document.createElement('a');
+      link.download = 'classic-paint-pad.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    });
+  </script>
+</body>
+</html>
+    """
 
 
 @app.get("/health", response_model=HealthResponse, tags=["Health"])
